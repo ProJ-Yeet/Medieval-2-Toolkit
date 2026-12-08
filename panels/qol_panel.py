@@ -5,6 +5,7 @@ from ..tasks.control_rig import (CONTROL_RIG_TYPES, controlRigOf, controlledRigs
                                  deleteControlRig, isControlRig)
 from ..tasks.unit_groups import createGroupControlRigs, groupParts, groupRoot
 from ..tasks.mesh_mirror import M2_SIDE_NAME, applyMirror, cutMirror, flipMirror
+from ..tasks.flagbearer import makeFlagbearer
 from ..tasks.paint_symmetry import PAINT_NAMES, paintRig, togglePaintSymmetry
 from ..tasks.export_checks import (
     OPT_SUFFIX, DEFAULT_UV_NAME, cleanUVLayers, splitNumberSuffix, hasOptSuffix, addOptSuffix,
@@ -673,6 +674,34 @@ class MED_2_TOOLKIT_OT_Delete_Control_Rig(bpy.types.Operator):
         return {'FINISHED'}
 
 
+class MED_2_TOOLKIT_OT_Make_Flagbearer(bpy.types.Operator):
+    bl_idname = "medieval2toolkit.make_flagbearer"
+    bl_label = "Make Flagbearer"
+    bl_description = ("Make the selected unit a flagbearer. Select the flag too. The left forearm and hand are turned "
+                      "90 degrees forward at the elbow in the mesh itself, while the skeleton keeps its T-pose. The "
+                      "whole left arm, the bent forearm, the hand and the flag then go on bone_Lupperarm, so the arm "
+                      "never bends at the elbow or the wrist and the flag moves with the upper arm. A selected mesh "
+                      "that is not rigged to this armature yet, or has no forearm or hand weight, is the flag and "
+                      "is rigged where it stands. Ctrl+Z puts it back")
+    bl_options = {'REGISTER', 'UNDO'}
+
+    @classmethod
+    def poll(cls, context):
+        return context.mode == 'OBJECT' and any(o.type in {'MESH', 'ARMATURE'} for o in context.selected_objects)
+
+    def execute(self, context):
+        from .unit_export_panel import showResultsPopup
+        try:
+            reports = makeFlagbearer(context)
+        except ValueError as exc:
+            self.report({'ERROR'}, str(exc))
+            return {'CANCELLED'}
+        showResultsPopup(context, self.bl_label, reports)
+        self.report({'INFO'}, "Rigged %d object(s) as a flagbearer"
+                    % sum(1 for level, _ in reports if level == 'INFO'))
+        return {'FINISHED'}
+
+
 class MED_2_TOOLKIT_PT_Weight_Transfer(bpy.types.Panel):
     bl_idname = "MED_2_TOOLKIT_PT_Weight_Transfer"
     bl_parent_id = "MED_2_TOOLKIT_PT_Main_Panel"
@@ -737,6 +766,7 @@ class MED_2_TOOLKIT_PT_Armature(bpy.types.Panel):
         col.operator("medieval2toolkit.parent_to_skeleton", icon='ARMATURE_DATA')
         col.operator("medieval2toolkit.parent_sample_weights", icon='MOD_DATA_TRANSFER')
         col.operator("medieval2toolkit.parent_sample_weights_keep", icon='COMMUNITY')
+        layout.operator("medieval2toolkit.make_flagbearer", icon='BOOKMARKS')
 
         box = layout.box()
         box.label(text="IK Control Rig", icon='CON_KINEMATIC')
@@ -857,6 +887,7 @@ classes = [
     MED_2_TOOLKIT_OT_Parent_Sample_Weights_Keep,
     MED_2_TOOLKIT_OT_Create_Control_Rig,
     MED_2_TOOLKIT_OT_Delete_Control_Rig,
+    MED_2_TOOLKIT_OT_Make_Flagbearer,
     ]
 
 PAINT_SYMMETRY_PANELS = (

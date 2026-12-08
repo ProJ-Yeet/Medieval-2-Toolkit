@@ -14,7 +14,7 @@ from ..tasks.iwte_run import (IWTE_OUTPUT_TIMEOUT, abortIWTEJob, finishIWTEJob,
                               hasSystemConsole, iwteOutputReady, iwteProgress,
                               iwteStalled, openSystemConsole, rearmStall,
                               redrawView3D, waitForIWTEJob)
-from ..tasks import bmdb_install, modeldb, iwte_tasks, normalmap
+from ..tasks import bmdb_install, modeldb, iwte_tasks, normalmap, flagbearer
 
 script_folder = Path(__file__).parent.parent
 
@@ -305,6 +305,8 @@ class MED_2_TOOLKIT_Unit_Export_Data(bpy.types.PropertyGroup):
         default = bmdb_install.ASSET_KEEP)
     install_backup: BoolProperty(name = "Back up modeldb", description = "Before the entry is written, copy battle_models.modeldb as a timestamped .bak - once next to itself in the mod, and once into the export folder beside the mesh and textures this install came from. Either copy puts the file back exactly as it was", default = True)
     install_summary: StringProperty(default = "", options = {'HIDDEN'})
+    flag_unit: EnumProperty(name = "Flagbearer Unit", description = "The unit this flagbearer goes into: its flag officer, else the mod's most used one, gives the skeletons, and Install to Mod puts the entry in its flag officer slot. Listed by the Faction and Filter above it", items = copyUnitItems)
+    flag_officer_slot: BoolProperty(name = "Put in the unit's flag officer slot", description = "After Install to Mod, write the entry into the unit's officer line that holds its flag (a new officer line if the unit has none) in export_descr_unit.txt, or in the unit's EOP file. The file is backed up first when Back up modeldb is on", default = True)
 
 
 # The tick boxes under "Check Model for Export", in the order the check runs
@@ -683,6 +685,63 @@ class MED_2_TOOLKIT_OT_Copy_Sprite_Footer(bpy.types.Operator):
         return {'FINISHED'}
 
 
+def flagUnitInfo(export_data):
+    try:
+        return json.loads(export_data.flag_unit)
+    except (ValueError, TypeError):
+        return None
+
+
+class MED_2_TOOLKIT_OT_Flag_Officer_Footer(bpy.types.Operator):
+    bl_idname = "medieval2toolkit.flag_officer_footer"
+    bl_label = "Use Flag Officer Animations"
+    bl_description = ("Put the footer of the mod's flag officer entry into the Footer field, so the flagbearer "
+                      "plays a flag officer's skeletons and holds the flag as the game's own do. The unit's own "
+                      "flag officer is used, else the one the mod's units use most")
+
+    @classmethod
+    def poll(cls, context):
+        return activeExportArmature(context) is not None
+
+    def execute(self, context):
+        export_data = exportSettings(context)
+        info = flagUnitInfo(export_data) or {}
+        db, error = modeldb.loadModelDb(bpy.path.abspath(selectedModFolder(context)))
+        if db is None:
+            self.report({'ERROR'}, error)
+            return {'CANCELLED'}
+        units = readJsonCached(script_folder/'text'/'unit_dictionary.json')
+        pick = flagbearer.flagEntry(units, db, info.get('Type', ''))
+        if not pick:
+            self.report({'ERROR'}, "This mod has no flag officer to take the skeletons of: copy a spear "
+                                   "unit's footer instead, or the flag may sway")
+            return {'CANCELLED'}
+        entry = db.get(pick)
+        export_data.bmdb_footer = entry.footer().replace("\n", "\\n")
+        own = pick in [o.lower() for o in info.get('Officers', [])]
+        self.report({'INFO'}, "Footer from %s, %s flag officer: skeletons %s"
+                    % (pick, "the unit's own" if own else "the mod's most used",
+                       ", ".join(sorted(set(entry.skeletons()))) or "none"))
+        return {'FINISHED'}
+
+
+def planFlagSlot(context, export_data, entry_name):
+    """(path, text, message, level) for the flagbearer's officer slot, or None
+    when the rig is not a flagbearer or the slot is not wanted."""
+    armature = activeExportArmature(context)
+    if armature is None or not armature.get(flagbearer.RIG) or not export_data.flag_officer_slot:
+        return None
+    info = flagUnitInfo(export_data)
+    if not info:
+        return None, None, "Flagbearer: pick its unit to put it in the flag officer slot", 'WARNING'
+    path = flagbearer.unitFile(bpy.path.abspath(selectedModFolder(context)), info)
+    try:
+        text, message = flagbearer.planFlagOfficer(path, info['Type'], entry_name)
+    except (OSError, ValueError) as error:
+        return None, None, "Flagbearer: %s" % error, 'ERROR'
+    return path, text, "%s (%s)" % (message, os.path.basename(path)), 'INFO'
+
+
 class MED_2_TOOLKIT_OT_BMDB_Load_Entry(bpy.types.Operator):
     bl_idname = "medieval2toolkit.bmdb_load_entry"
     bl_label = "Load Entry From Mod"
@@ -889,6 +948,9 @@ class MED_2_TOOLKIT_OT_BMDB_Install(bpy.types.Operator):
         layout.label(text="Mod: %s" % plan.mod_folder, icon='FILE_FOLDER')
         for level, message in plan.results() + fileResults(plan):
             layout.label(text=message, icon=SEVERITY_ICONS.get(level, 'INFO'))
+        slot = planFlagSlot(context, exportSettings(context), plan.final_name)
+        if slot is not None:
+            layout.label(text=slot[2], icon=SEVERITY_ICONS.get(slot[3], 'INFO'))
         if plan.blocked():
             layout.label(text="Nothing will be written until these are fixed", icon='CANCEL')
         elif plan.backup:
@@ -908,6 +970,15 @@ class MED_2_TOOLKIT_OT_BMDB_Install(bpy.types.Operator):
             showResultsPopup(context, "Install cancelled", plan.results())
             return {'CANCELLED'}
         results = bmdb_install.applyInstall(plan)
+        if not any(r[0] == 'ERROR' for r in results) and plan.entry_action != bmdb_install.CONFLICT_SKIP:
+            # a flagbearer goes into its unit's flag officer slot
+            export_data = exportSettings(context)
+            slot = planFlagSlot(context, export_data, plan.final_name)
+            if slot is not None:
+                path, text, message, level = slot
+                if text is not None:
+                    results.extend(flagbearer.applyFlagOfficer(path, text, export_data.install_backup))
+                results.append((level, message))
         results = sorted(results, key=lambda r: SEVERITY_ORDER.get(r[0], 2))
         for level, message in results:
             self.report({level}, message)
@@ -1365,6 +1436,17 @@ class MED_2_TOOLKIT_PT_Export_BMDB(bpy.types.Panel):
             col.prop(export_data, "copy_unit", text="Unit")
             col.operator("medieval2toolkit.copy_sprite_footer", icon='COPYDOWN')
 
+        if armature.get(flagbearer.RIG):
+            box = layout.box()
+            box.label(text="Flagbearer (Make Flagbearer)", icon='BOOKMARKS')
+            col = box.column(align=True)
+            col.prop(export_data, "copy_faction", text="Faction")
+            col.prop(export_data, "copy_filter", text="Filter")
+            col.prop(export_data, "flag_unit", text="Unit")
+            box.operator("medieval2toolkit.flag_officer_footer", icon='ARMATURE_DATA')
+            if export_data.bmdb_mode != 'txt':
+                box.prop(export_data, "flag_officer_slot")
+
         layout.separator()
         # works in every mode - planning writes nothing, and "does this clash
         # with the mod?" is worth asking before pasting an entry in by hand too
@@ -1531,6 +1613,7 @@ classes = [
     MED_2_TOOLKIT_OT_Copy_Mesh_Name,
     MED_2_TOOLKIT_OT_Copy_Sprite_Footer,
     MED_2_TOOLKIT_OT_BMDB_Load_Entry,
+    MED_2_TOOLKIT_OT_Flag_Officer_Footer,
     MED_2_TOOLKIT_OT_BMDB_Check_Install,
     MED_2_TOOLKIT_OT_BMDB_Install,
     MED_2_TOOLKIT_OT_BMDB_Suggest_Name,
