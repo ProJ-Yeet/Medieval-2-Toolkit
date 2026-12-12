@@ -1,10 +1,10 @@
 
 bl_info = {
-    "name" : "Medieval 2 Toolkit V1.6.3",
+    "name" : "Medieval 2 Toolkit V1.6.4",
     "author" : "WK",
     "description" : "Collection of tools and features for modders of Medieval 2: Total War",
     "blender" : (5, 0, 0),
-    "version" : (1, 6, 3),
+    "version" : (1, 6, 4),
     "location" : "",
     "warning" : "",
     "category" : "Generic"
@@ -16,7 +16,7 @@ from .directories import ensureDataFiles
 ensureDataFiles()
 from .panels import mod_data, edu_panel, bmdb_panel, settlements_panel, unit_export_panel, unit_info_panel, qol_panel, pose_panel, strat_panel, animation_panel
 from .panels import multi_panel
-from .tasks import variation_stats
+from .tasks import variation_stats, temp_import
 from bpy.props import EnumProperty, PointerProperty
 
 
@@ -73,10 +73,12 @@ def register():
     # last: it imports the panel classes the modules above define
     multi_panel.register()
     variation_stats.register()
+    temp_import.register()
 
 def unregister():
     updater.unregister()
     variation_stats.unregister()
+    temp_import.unregister()
     multi_panel.unregister()
     for item in classes:
         bpy.utils.unregister_class(item)

@@ -3,7 +3,7 @@ import json
 import random
 import re
 from pathlib import Path
-from . import recurlayercollection, battle_import
+from . import recurlayercollection, battle_import, temp_import
 from ..directories import withTrailingSep
 from .task_writer import unitTaskAppend, unitTaskRun, engineTaskAppend, engineTaskRun
 from .unit_groups import tagGroup
@@ -34,7 +34,10 @@ def unitFolder(model_folder, unit_id):
     """<Unit Output>/<unit id>/ - where one unit's meshes and its textures/
     folder live, for IWTE and the built-in converter alike. One flat folder for
     every unit let two units with a same-named texture overwrite each other.
-    Characters Windows refuses in a file name become '_'."""
+    Characters Windows refuses in a file name become '_'. With Temporary
+    import on, the root is this session's temp folder instead of Unit Output."""
+    if temp_import.enabled():
+        model_folder = str(temp_import.sessionFolder())
     name = re.sub(r'[<>:"/\\|?*]', '_', unit_id).strip(' .') or 'unit'
     return withTrailingSep(withTrailingSep(model_folder) + name)
 

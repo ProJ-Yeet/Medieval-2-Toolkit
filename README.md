@@ -24,6 +24,7 @@ Read any mod's data folder and pull its content into Blender.
 - **Import Faction** brings in every armour upgrade of each unit, stacked on Z, with an optional **Import Officers** pass
 - Batch imports run with a **progress bar**, keep the viewport updating, cancel on `Esc`, and list failed models at the end instead of aborting. Anything unconverted is extracted once for the whole batch
 - Single unit import has a tick box per armour upgrade level, each labelled with its model ID
+- **Temp import** converts into a temporary folder that is deleted when Blender closes, so nothing is left in Unit Output; saving the `.blend` packs its textures
 - **M2TWEOP units** are read alongside `export_descr_unit.txt`; a mod's `eopData/unitTypes` folder is found automatically
 - BMDB browser with faction filtering, search, and texture variants labelled `(Same as X)` so unique ones stand out
 - Imported Models list with tick boxes, search, sorting, type filters, and optional deletion of the objects with the entry
@@ -120,6 +121,7 @@ Turn a finished battle unit into a campaign map model. The nine-step manual proc
 - **Cut + Mirror** bisects the selected meshes on any combination of local X/Y/Z and mirrors the kept sides; **Apply Mirror + Weights** applies it and swaps left/right bone weights on the mirrored copies (or **Apply Mirror Only** for geometry alone)
 - **Skeletons** — parent to a bundled game skeleton, rig with sample body weights, or a full setup including equipment props. The skeleton used is remembered and picks the matching IWTE task file
 - **IK control rigs** — `Auto` (archer layout for bow skeletons, infantry otherwise), `IK_Infantry`, `IK_Archer` and `IK_Dwarf`, parented over the unit with every non-weapon bone constrained to them, which is what the bundled pose library is written against. **Whole unit** covers a mount or siege engine in one press. **Remove Control Rig** un-parents and un-constrains cleanly
+- **Make Flagbearer** bends the left forearm and hand forward and rigs a selected flag to the upper arm; the BMDB Entry panel then fills sprite and footer from the unit's flag officer and can install the entry into that slot
 - **Rename tools** — clean `.001` suffixes, switch bone case (`_R/_L` ↔ `_r/_l`), apply or swap game part prefixes (`weapon0__`, `shield0__`, …), toggle the `__opt` optional-part suffix
 - **Clean UV Maps** on the selected meshes, and SimpleBake helpers
 
