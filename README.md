@@ -174,7 +174,9 @@ Or install it manually from `Edit → Preferences → Add-ons → ⌄ → Instal
 
 ### Updating
 
-Press the refresh icon in the **Medieval 2 Toolkit** panel header to check GitHub. When there is a newer release the icon becomes an **Update** button, which installs it and keeps your paths, settings and saved poses. The previous version is kept in `med2-update-backups`, next to Blender's `addons` folder. Restart Blender afterwards. Blender's **Preferences → System → Online Access** has to be on.
+The toolkit asks GitHub for a newer release once a day, in the background. When there is one, an **Update** button appears in the **Medieval 2 Toolkit** panel header and nothing else happens until you press it. It installs the release, keeping your paths, settings and saved poses; restart Blender afterwards. The previous version is kept in `med2-update-backups`, next to Blender's `addons` folder. If installing fails, the button opens the release page instead, so you can download the `.zip` yourself.
+
+**QOL → Interface → Updates** (also in the add-on's preferences) switches the daily check off, or downloads new releases ahead of time so that installing takes a moment. The refresh icon in the panel header checks right away. All of this needs Blender's **Preferences → System → Online Access**; with that off, the toolkit never connects.
 
 Installing a newer `.zip` by hand also works, but resets the paths and settings. Restart Blender after that too.
 

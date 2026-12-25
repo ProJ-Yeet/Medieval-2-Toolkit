@@ -1,5 +1,6 @@
 import bpy
 from bpy.props import BoolProperty, BoolVectorProperty, EnumProperty, FloatProperty, IntProperty, PointerProperty
+from .. import updater
 from ..tasks.armature_tools import skeletonItems, parentToSkeleton
 from ..tasks.control_rig import (CONTROL_RIG_TYPES, controlRigOf, controlledRigs, createControlRig,
                                  deleteControlRig, isControlRig)
@@ -860,6 +861,9 @@ class MED_2_TOOLKIT_PT_Interface(bpy.types.Panel):
             return
         layout.label(text="Panel layout:")
         layout.prop(preferences, "panel_layout", expand=True)
+        layout.label(text="Updates:")
+        updater.draw_settings(layout, preferences)
+        layout.operator("medieval2toolkit.open_release", icon='URL')
         layout.label(text="Kept in your Blender preferences,", icon='PREFERENCES')
         layout.label(text="so it holds for every .blend file.")
 

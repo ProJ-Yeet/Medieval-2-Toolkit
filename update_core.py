@@ -2,6 +2,7 @@
 import ast
 import hashlib
 import json
+import os
 from pathlib import Path, PurePosixPath
 import re
 import shutil
@@ -12,6 +13,7 @@ import zipfile
 
 REPOSITORY = 'WK-313/Medieval-2-Blender-Toolkit'
 API_URL = f'https://api.github.com/repos/{REPOSITORY}/releases/latest'
+RELEASE_PAGE = f'https://github.com/{REPOSITORY}/releases/latest'
 MAX_DOWNLOAD = 256 * 1024 * 1024
 MAX_UNPACKED = 512 * 1024 * 1024
 
@@ -111,6 +113,43 @@ def download_release(release, destination):
     expected = release.get('digest')
     if expected and expected != 'sha256:' + digest.hexdigest():
         raise ValueError('Release download checksum does not match GitHub')
+
+
+def is_release_file(path, release):
+    """Whether `path` is the ZIP GitHub published for this release. Without a
+    checksum to compare there is no telling, so the answer is no."""
+    try:
+        if not release.get('digest') or path.stat().st_size != release['size']:
+            return False
+        with path.open('rb') as archive:
+            return release['digest'] == 'sha256:' + hashlib.file_digest(archive, 'sha256').hexdigest()
+    except OSError:
+        return False
+
+
+def fetch_release(release, folder):
+    """(release, its ZIP in `folder`), downloaded only when it is not there yet.
+
+    `release` can be a day old. Before downloading, GitHub is asked again, as
+    that release may have been replaced or withdrawn since."""
+    path = folder / PurePosixPath(release['url']).name
+    if is_release_file(path, release):
+        return release, path
+    release = latest_release()
+    path = folder / PurePosixPath(release['url']).name
+    folder.mkdir(parents=True, exist_ok=True)
+    for old in folder.iterdir():
+        try:
+            old.unlink()
+        except OSError:
+            pass  # another Blender is downloading it
+    part = folder / f'{path.name}.{os.getpid()}.part'
+    try:
+        download_release(release, part)
+        os.replace(part, path)
+    finally:
+        part.unlink(missing_ok=True)
+    return release, path
 
 
 def install_staged(staged, target):

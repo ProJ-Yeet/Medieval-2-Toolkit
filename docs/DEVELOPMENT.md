@@ -68,6 +68,16 @@ All in `text/`, all JSON, all created by `directories.ensureDataFiles`.
 - A damaged settings file is renamed to `<name>.corrupt` at start-up and replaced with the defaults.
   A damaged dictionary reads as empty until the next **Read Mod Data**.
 
+## Updater
+
+`updater.background_check` is a Blender timer: it looks 10 seconds after start-up, then hourly, and asks
+GitHub when the last answer is a day old. That answer is kept under `update_check` in
+`directories.json`. It does not run in background mode, with Online Access off, or when it is switched off.
+Network and unpacking happen on a worker thread that must not touch `bpy`; `poll_results` hands the result to
+Blender's main thread, and only runs while there is one to wait for. A `quiet` job never shows an error.
+Downloads wait in `med2-update-downloads`, beside the `addons` folder, and are used only when their
+checksum matches the one GitHub publishes.
+
 ## Conventions
 
 - `camelCase` functions, `snake_case` variables, LF line endings. `m2formats/` and `tasks/modeldb.py`

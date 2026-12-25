@@ -24,7 +24,7 @@ Two things worth knowing:
 
 import bpy
 from .. import updater
-from bpy.props import EnumProperty, StringProperty
+from bpy.props import BoolProperty, EnumProperty, StringProperty
 
 from .animation_panel import MED_2_TOOLKIT_PT_Animations
 from .bmdb_panel import MED_2_TOOLKIT_PT_BMDB_Import
@@ -171,9 +171,20 @@ class MED_2_TOOLKIT_Preferences(bpy.types.AddonPreferences):
                   "with the workmode's panels as ordinary Blender sub-panels underneath")],
         default = 'strip',
         update = panelLayoutChanged)
+    check_updates: BoolProperty(
+        name = "Check for updates once a day",
+        description = "Ask GitHub in the background whether there is a newer toolkit release. Only a newer "
+                      "one shows up, as a button in the panel header",
+        default = True)
+    download_updates: BoolProperty(
+        name = "Download in the background",
+        description = "Fetch a newer release (about 45 MB) ahead of time, so installing it takes a "
+                      "moment. It is still only installed when you press the button",
+        default = False)
 
     def draw(self, context):
         updater.draw(self.layout)
+        updater.draw_settings(self.layout, self)
         self.layout.prop(self, "panel_layout", expand=True)
 
 
