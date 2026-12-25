@@ -1,8 +1,8 @@
 import os
 import re
 import bpy
-import json
 from pathlib import Path
+from ..directories import writeJson
 
 
 def findPKGs():
@@ -11,7 +11,7 @@ def findPKGs():
     else:
         mod_directory = bpy.context.scene.med2_toolkit_reader.directory_mod_data
 
-    settlement_folder = Path(mod_directory)/'settlements'
+    settlement_folder = Path(bpy.path.abspath(mod_directory))/'settlements'
     settlement_subfolders = []
     # a mod with no settlements folder is not an error - it just has none to list
     if settlement_folder.exists():
@@ -20,6 +20,7 @@ def findPKGs():
                 settlement_subfolders.append(item.name.title())
 
     pkg_files = {}
+    unreadable = []
     for root, dirs, files in os.walk(str(settlement_folder)):
         for filename in files:
             if filename.endswith(".worldpkgdesc"):
@@ -32,7 +33,13 @@ def findPKGs():
                     if char.isprintable():
                         cleaned += char
                 pkg_info = re.split(r'(archive|ambientmisc|ambient|techtree|rivercrossing|fieldfortification|settlement)', maxsplit=2, string=cleaned)
-                remaining_string = pkg_info[4].split('settlements/', maxsplit=1)[1]
+                try:
+                    remaining_string = pkg_info[4].split('settlements/', maxsplit=1)[1]
+                except IndexError:
+                    # one damaged or unusual file must not cost the user the
+                    # rest of Read Mod Data
+                    unreadable.append(filename)
+                    continue
                 remaining_string = re.split('.worldculture|environment', string=remaining_string)
                 # relative to the mod and with NO leading separator: the importer
                 # joins it onto the settlements output folder, and a leading one
@@ -47,11 +54,10 @@ def findPKGs():
     #   Save databases  #
     #   --------------  #
 
-    parent_folder = Path(__file__).parent.parent
-    with open(os.path.join(parent_folder, "text", "settlement_folders.json"), 'w') as folders_output:
-        json.dump(settlement_subfolders, folders_output, indent=2)
+    writeJson('settlement_folders.json', settlement_subfolders)
+    writeJson('settlement_pkgs.json', pkg_files)
 
-    with open(os.path.join(parent_folder, "text", "settlement_pkgs.json"), 'w') as pkg_output:
-        json.dump(pkg_files, pkg_output, indent=2)
-
+    if unreadable:
+        return('Skipped %d settlement file(s) that could not be read: %s'
+               % (len(unreadable), ', '.join(unreadable)))
     return('Finished')

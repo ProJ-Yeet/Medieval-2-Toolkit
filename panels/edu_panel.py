@@ -7,7 +7,7 @@ from bpy.app.handlers import persistent
 from bpy.props import StringProperty, BoolProperty, BoolVectorProperty, PointerProperty, CollectionProperty, IntProperty, EnumProperty
 from pathlib import Path
 
-from..directories import saveFolderPaths, saveSettings, readJsonCached
+from..directories import loadMenuSettings, saveFolderPaths, saveSettings, readJsonCached
 from ..tasks import battle_import
 from ..tasks.card_renderer import CAMERA_TAG, SUN_TAG, TARGET_TAG, cameraName
 from ..tasks.control_rig import controlRigOf, controlledRigs, isControlRig
@@ -380,8 +380,7 @@ def pruneAfterLoad(_file_path):
 
 
 class MED_2_TOOLKIT_Unit_data(bpy.types.PropertyGroup):
-    with open(script_folder/('text/menu_settings.json'), 'r') as settings_input:
-            bool_settings = json.load(settings_input)
+    bool_settings = loadMenuSettings()
     single_import_upgrades: BoolVectorProperty(name = "Upgrade levels", description = "Armour upgrade levels to import", size = UPGRADE_SLOTS, default = (True,) + (False,)*(UPGRADE_SLOTS-1))
     delete_with_item: BoolProperty(name = "Delete objects", description = "Also delete the armature and every object parented to it when removing entries from the imported models list", default = bool_settings.get('delete_with_item', True))
     auto_prune_list: BoolProperty(name = "Drop entries for deleted objects", description = "Remove an entry from the imported models list as soon as the armature it points at is deleted from the file", default = bool_settings.get('auto_prune_list', True))
@@ -481,8 +480,7 @@ class MED_2_TOOLKIT_OT_Officer_Importer(bpy.types.Operator):
         return _import_job is None
 
     def execute(self, context):
-        with open(script_folder/('text/model_dictionary.json'), 'r') as bmdb_input:
-            bmdb_dictionary = json.load(bmdb_input)
+        bmdb_dictionary = readJsonCached(script_folder/('text/model_dictionary.json'))
 
         faction = context.scene.med2_toolkit_units.import_faction
         unit_info = json.loads(context.scene.med2_toolkit_units.import_unit)
@@ -774,8 +772,7 @@ class BatchImportBase:
             return {'CANCELLED'}
         bmdb = None
         if import_officers:
-            with open(script_folder/('text/model_dictionary.json'), 'r') as bmdb_input:
-                bmdb = json.load(bmdb_input)
+            bmdb = readJsonCached(script_folder/('text/model_dictionary.json'))
         _import_job = {
             'mode': self.mode, 'title': self.title,
             'queue': queue, 'index': 0, 'imported': 0, 'results': [],

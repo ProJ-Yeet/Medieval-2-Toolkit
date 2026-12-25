@@ -1,6 +1,6 @@
 import bpy
+import collections
 import json
-import math
 import os
 import time
 import zlib
@@ -362,6 +362,14 @@ def showResultsPopup(context, title, results):
 _stall_job = None
 
 
+def reportResults(operator, context, title, results):
+    """Report every (level, message) and show them in one popup, errors first."""
+    results = sorted(results, key=lambda result: SEVERITY_ORDER.get(result[0], 2))
+    for level, message in results:
+        operator.report({level}, message)
+    showResultsPopup(context, title, results)
+
+
 def askAboutStall(context, job, what):
     """Put the stall dialog up for `job`. Called from a modal operator's timer,
     which is the only place in Blender where a dialog can be raised while
@@ -478,12 +486,8 @@ class MED_2_TOOLKIT_OT_Select_Cleanup(bpy.types.Operator):
             results.extend(uv_results)
 
         # errors first so the most severe findings are instantly visible
-        results = sorted(results, key=lambda r: SEVERITY_ORDER.get(r[0], 2))
-        counts = {'INFO': 0, 'WARNING': 0, 'ERROR': 0}
-        for level, message in results:
-            self.report({level}, message)
-            counts[level] += 1
-        showResultsPopup(context, "Cleanup: %d error(s), %d warning(s), %d note(s)" % (counts['ERROR'], counts['WARNING'], counts['INFO']), results)
+        counts = collections.Counter(level for level, _ in results)
+        reportResults(self, context, "Cleanup: %d error(s), %d warning(s), %d note(s)" % (counts['ERROR'], counts['WARNING'], counts['INFO']), results)
 
         # optionally isolate the wrong-UV objects and drop into UV editing
         if export_data.select_wrong_uv and wrong_uv:
@@ -520,12 +524,8 @@ class MED_2_TOOLKIT_OT_Force_Textures(bpy.types.Operator):
 
     def execute(self, context):
         results = forceTextures(context)
-        results = sorted(results, key=lambda r: SEVERITY_ORDER.get(r[0], 2))
-        counts = {'INFO': 0, 'WARNING': 0, 'ERROR': 0}
-        for level, message in results:
-            self.report({level}, message)
-            counts[level] += 1
-        showResultsPopup(context, "Force Textures: %d change note(s), %d error(s)" % (counts['INFO'], counts['ERROR']), results)
+        counts = collections.Counter(level for level, _ in results)
+        reportResults(self, context, "Force Textures: %d change note(s), %d error(s)" % (counts['INFO'], counts['ERROR']), results)
         return {'FINISHED'}
 
 
@@ -543,12 +543,8 @@ class MED_2_TOOLKIT_OT_Auto_Assign_UV(bpy.types.Operator):
 
     def execute(self, context):
         results = autoAssignUV(context)
-        results = sorted(results, key=lambda r: SEVERITY_ORDER.get(r[0], 2))
-        counts = {'INFO': 0, 'WARNING': 0, 'ERROR': 0}
-        for level, message in results:
-            self.report({level}, message)
-            counts[level] += 1
-        showResultsPopup(context, "Auto-Assign UV: %d note(s), %d warning(s)" % (counts['INFO'], counts['WARNING']), results)
+        counts = collections.Counter(level for level, _ in results)
+        reportResults(self, context, "Auto-Assign UV: %d note(s), %d warning(s)" % (counts['INFO'], counts['WARNING']), results)
         return {'FINISHED'}
 
 
@@ -563,11 +559,7 @@ class MED_2_TOOLKIT_OT_Export_Factions_Refresh(bpy.types.Operator):
 
     def execute(self, context):
         factions_file = script_folder/'text'/'available_factions.json'
-        try:
-            with open(factions_file, 'r') as factions_input:
-                factions = json.load(factions_input)
-        except FileNotFoundError:
-            factions = {}
+        factions = readJsonCached(factions_file)
         if not factions:
             self.report({'ERROR'}, "No factions found - run Read Mod Data first")
             return {'CANCELLED'}
@@ -817,10 +809,7 @@ class MED_2_TOOLKIT_OT_BMDB_Load_Entry(bpy.types.Operator):
             results.append(('WARNING', "Entry points at %s.mesh but this rig exports %s.mesh - installing "
                             "repoints it at the exported mesh" % (mesh_name, export_data.export_glb_name)))
 
-        results = sorted(results, key=lambda r: SEVERITY_ORDER.get(r[0], 2))
-        for level, message in results:
-            self.report({level}, message)
-        showResultsPopup(context, "Loaded entry '%s'" % entry.name, results)
+        reportResults(self, context, "Loaded entry '%s'" % entry.name, results)
         return {'FINISHED'}
 
 

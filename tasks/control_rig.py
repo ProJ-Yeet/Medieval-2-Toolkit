@@ -26,7 +26,7 @@ import math
 from mathutils import Matrix
 
 from .control_rig_data import COLLECTIONS, RIGS
-from .recurlayercollection import collectionsOf, linkBeside
+from .recurlayercollection import collectionsOf
 
 # (identifier, label, description). The identifiers are the old toolkit's, so a
 # user following the old workflow picks the same entry by the same name.

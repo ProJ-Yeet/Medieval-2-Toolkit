@@ -3,7 +3,7 @@
 Run from the workspace root:
 
 ```powershell
-& 'D:/Blender-5.1.2/blender.exe' --background --factory-startup --python-exit-code 1 --python tests/v2d/run_export.py
+blender --background --factory-startup --python-exit-code 1 --python tests/v2d/run_export.py
 ```
 
 The test uses synthetic assets in an isolated addon copy. It checks rest geometry,

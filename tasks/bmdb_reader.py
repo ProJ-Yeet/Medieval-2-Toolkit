@@ -1,8 +1,5 @@
-import os
-import re
-import json
-from pathlib import Path
 from .text_io import readModLines, dataPath
+from ..directories import writeJson
 
 def bmdbReader(mod_folder):
     # read bmdb into list and clear unnecessary info.
@@ -12,6 +9,9 @@ def bmdbReader(mod_folder):
         bmdb_text = bmdb_text.lower().strip()
     except FileNotFoundError as error:
         return('No battle_models.modeldb found in the specified directory.\n%s' % error)
+
+    if not bmdb_text:
+        return('battle_models.modeldb in the specified directory is empty.')
 
     holder_list = []
     for line in bmdb_text.splitlines():
@@ -56,7 +56,7 @@ def bmdbReader(mod_folder):
         elif '.texture' in entry:
             faction_id = previous_line
             model_textures.setdefault(faction_id, [])
-            model_textures[faction_id].append(re.sub(r".*/|\.texture.*", "", entry)+".dds")
+            model_textures[faction_id].append(entry.rsplit('/', 1)[-1].split('.texture')[0]+".dds")
             flag = 0
         # If none of the above keywords, store the model or faction ID
         else:
@@ -69,7 +69,5 @@ def bmdbReader(mod_folder):
     del model_database['Empty']
 
 
-    parent_folder = Path(__file__).parent.parent
-    with open((os.path.join(parent_folder, 'text', 'model_dictionary.json')), 'w') as models_output:
-        json.dump(model_database, models_output, indent=2)
+    writeJson('model_dictionary.json', model_database)
     return('Finished')

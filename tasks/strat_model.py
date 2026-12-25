@@ -40,7 +40,7 @@ import numpy as np
 from mathutils import Matrix, Vector, kdtree
 
 from .armature_tools import caseConvertedName, mergeGroupInto, skeletonUsesLowercase
-from .export_checks import (activeExportArmature, deselectAll, exportMeshes, imageBaseName, looksLikeAttach,
+from .export_checks import (activeExportArmature, deselectAll, imageBaseName, looksLikeAttach,
                             looksLikeMain, materialImages)
 from .importer import principledNode
 from .iwte_run import NO_WINE, canRunWindowsExe, findIWTEExe, startIWTETask, winePath

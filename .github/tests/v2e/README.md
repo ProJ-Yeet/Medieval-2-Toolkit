@@ -5,8 +5,8 @@ Run headless Blender from the workspace root:
 ```powershell
 $env:MED2_VIEWER_JS = 'D:/College/Coding 2/Unit Transfer/main/web/js/v3anim.js'
 $env:MED2_ANIMATION_DATA = 'C:/Program Files (x86)/Steam/steamapps/common/Medieval II Total War/mods/Heirs_of_Elendil/data'
-& 'D:/Blender-5.1.2/blender.exe' --background --factory-startup --python-exit-code 1 --python tests/v2e/run_animation.py
-& 'D:/Blender-5.1.2/blender.exe' --background --factory-startup --python-exit-code 1 --python tests/v2e/run_sources.py
+blender --background --factory-startup --python-exit-code 1 --python tests/v2e/run_animation.py
+blender --background --factory-startup --python-exit-code 1 --python tests/v2e/run_sources.py
 ```
 
 `run_animation.py` requires Node on PATH and the actual donor viewer file for an

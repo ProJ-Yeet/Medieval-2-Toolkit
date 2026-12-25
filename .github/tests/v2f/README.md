@@ -4,7 +4,7 @@ Run from the workspace in PowerShell with Blender 5.1.2:
 
 ```powershell
 $env:MED2_ANIMATION_DATA = '<mod>/data'
-& 'D:/Blender-5.1.2/blender.exe' --background --factory-startup --python-exit-code 1 --python tests/v2f/run_browser.py
+blender --background --factory-startup --python-exit-code 1 --python tests/v2f/run_browser.py
 ```
 
 The test uses a temporary addon copy and synthetic loose animations. It checks

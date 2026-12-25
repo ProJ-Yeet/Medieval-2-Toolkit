@@ -64,7 +64,7 @@ def runTask(iwte_path, task_name):
 def appendToTask(iwte_path, task_name, entry):
     task_file_path = taskPath(iwte_path, task_name)
     with open(task_file_path, 'r') as task_file:
-        lines = task_file.readlines()
+        lines = task_file.read().splitlines()
     with open(task_file_path, 'a') as task_file:
         if not entry in lines:
             task_file.write('\n'+entry)

@@ -158,10 +158,6 @@ def groupParts(obj):
     return [root] + crew
 
 
-def isMultiPart(obj):
-    return len(groupParts(obj)) > 1
-
-
 def adoptGroup(root):
     """Tag an untagged multi-part unit so its parts survive being given control
     rigs. Returns the group id, or "" when there is nothing to group."""

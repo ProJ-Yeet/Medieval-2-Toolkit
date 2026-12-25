@@ -10,7 +10,7 @@ from ..tasks.pose_library import (DEFAULT_CATALOG, LIBRARY_NAME, activeArmature,
                                   registeredLibrary, releaseSwitch, selectPoseTarget, switchConflict,
                                   withAssetAction)
 from ..tasks.texture_assets import texturesToAssets
-from .unit_export_panel import SEVERITY_ORDER, showResultsPopup
+from .unit_export_panel import reportResults
 
 # Same EnumProperty items-callback caveat as the other panels: hold the last
 # returned items so Blender's pointers stay valid.
@@ -66,13 +66,6 @@ class MED_2_TOOLKIT_Pose_Data(bpy.types.PropertyGroup):
         name = "Mark as assets",
         description = "Mark the generated materials as assets and build their previews",
         default = True)
-
-
-def reportResults(operator, context, title, results):
-    results = sorted(results, key=lambda result: SEVERITY_ORDER.get(result[0], 2))
-    for level, message in results:
-        operator.report({level}, message)
-    showResultsPopup(context, title, results)
 
 
 class MED_2_TOOLKIT_OT_Register_Pose_Library(bpy.types.Operator):

@@ -1,9 +1,8 @@
 import os
 import re
-import json
 import unicodedata
-from pathlib import Path
 from .text_io import readModLines, dataPath
+from ..directories import writeJson
 
 # Lines of an EDU entry the toolkit cares about. Everything else - the stats,
 # the costs, the attributes - is left to the game and to a text editor.
@@ -157,13 +156,15 @@ def eduReader(mod_folder, eop_directory=''):
     except FileNotFoundError as error:
         return('No expanded.txt found in the specified directory.\n%s' % error)
 
+    expanded_names = {}
+    for line in expanded_lines:
+        key, *name = line.split('}')
+        expanded_names.setdefault(key, []).append(' '.join(x.title() for x in name))
     faction_database = {}
     for faction in available_factions_list:
-        for name in expanded_lines:
-            if ('{%s' % faction) in name.split('}'):
-                faction_name = ' '.join(x.title() for x in name.split('}')[1:])
-                normalized_faction_name = unicodedata.normalize('NFKD', faction_name).encode('ascii', 'ignore')
-                faction_database[normalized_faction_name.decode('ascii')] = faction
+        for faction_name in expanded_names.get('{%s' % faction, []):
+            normalized_faction_name = unicodedata.normalize('NFKD', faction_name).encode('ascii', 'ignore')
+            faction_database[normalized_faction_name.decode('ascii')] = faction
     try:
         lines = readModLines(dataPath(mod_folder, 'export_descr_unit.txt'), 'utf-8')
         edu_cleaned = eduKeywordLines(lines)
@@ -245,11 +246,13 @@ def eduReader(mod_folder, eop_directory=''):
 
     mount_id = ''
     mount_model = ''
-    mount_offset = ''
     mount_riders = []
     mount_data = {}
     mount_database = {}
     for line in mount_lines:
+        if not line:
+            # an indented comment that mentions one of the keywords
+            continue
         identifier = line[0]
         if identifier == 'type':
             mount_id = ' '.join(line[1:])
@@ -278,6 +281,8 @@ def eduReader(mod_folder, eop_directory=''):
     engine_crew = []
     engine_data = {}
     for line in engine_lines:
+        if not line:
+            continue
         identifier = line[0]
         if identifier == 'type':
             engine_id = ' '.join(line[1:])
@@ -300,12 +305,8 @@ def eduReader(mod_folder, eop_directory=''):
     #   Save databases  #
     #   --------------  #
 
-    parent_folder = Path(__file__).parent.parent
-    with open((os.path.join(parent_folder, 'text', 'available_factions.json')), 'w') as available_factions_output:
-        json.dump(faction_database, available_factions_output, indent=2)
-    with open((os.path.join(parent_folder, 'text', 'unit_dictionary.json')), 'w') as units_output:
-        json.dump(unit_database, units_output, indent=2)
-    with open((os.path.join(parent_folder, 'text', 'attachment_dictionary.json')), 'w') as mounts_output:
-        json.dump(mount_database, mounts_output, indent=2)
+    writeJson('available_factions.json', faction_database)
+    writeJson('unit_dictionary.json', unit_database)
+    writeJson('attachment_dictionary.json', mount_database)
     
     return('Finished')

@@ -12,14 +12,13 @@ operators at the bottom do.
 """
 
 import bpy
-import os
 from pathlib import Path
-import json
 from math import acos, radians
 from bpy.props import StringProperty, CollectionProperty, IntProperty, EnumProperty, PointerProperty, BoolProperty, FloatProperty
 from ..tasks.settlement_importer import settlementImporter
 from ..tasks.task_writer import settlementTaskWriter
-from..directories import saveFolderPaths, saveSettings
+from..directories import loadMenuSettings, readJsonCached, saveFolderPaths, saveSettings
+from .bmdb_panel import searchTerms
 
 
 script_folder = Path(__file__).parent.parent
@@ -42,16 +41,14 @@ def sortFolders(self, context):
     # used to be last, which meant a fresh install opened on whichever folder
     # happened to sort first and showed only that folder's settlements.
     folder_list = [("all", "All", "")]
-    with open(os.path.join(script_folder, "text", "settlement_folders.json"), 'r') as pkg_input:
-        folders = json.load(pkg_input)
+    folders = readJsonCached(script_folder/'text'/'settlement_folders.json')
     for folder in folders:
         entry = (folder.lower(), folder.title(), "")
         folder_list.append(entry)
     return folder_list
 
 def sortSettlements(self, context):
-    with open(script_folder/('text/settlement_pkgs.json'), 'r') as import_settlements_input:
-        settlements_dictionary = json.load(import_settlements_input)
+    settlements_dictionary = readJsonCached(script_folder/'text'/'settlement_pkgs.json')
     filter_folder = context.scene.med2_toolkit_settlements.settlement_folders
     filter_type = context.scene.med2_toolkit_settlements.pkg_types
     context.scene.med2_toolkit_settlements_list.clear()
@@ -73,12 +70,6 @@ def sortSettlements(self, context):
         item.world = settlement_entry["world"]
     snapToSearch(self, context)
     return{'FINISHED'}
-
-
-def searchTerms(text):
-    """The search box split into terms. Every term has to appear somewhere in
-    the entry, so "fort north" finds both words in either field."""
-    return [term for term in text.lower().split() if term]
 
 
 def settlementMatches(item, terms):
@@ -155,11 +146,8 @@ def alignmentAngle(obj):
 
 
 class MED_2_TOOLKIT_Settlement_Data(bpy.types.PropertyGroup):
-    with open(script_folder/('text/menu_settings.json'), 'r') as settings_input:
-            bool_settings = json.load(settings_input)
+    bool_settings = loadMenuSettings()
     use_existing_settlement: BoolProperty(name = "Use existing", description = "If on, use already converted files when importing settlements", default = bool_settings['use_existing_settlement'])
-    # .get, not [...]: menu_settings.json is only written when it is missing, so an
-    # install from before this setting existed still has a file without the key
     hide_complexes: BoolProperty(name = "Hide Complexes", description = "If on, hide the settlement's complex objects after importing it", default = bool_settings.get('hide_complexes', True))
     # both filters rebuild the list themselves - picking a folder and then
     # having to press refresh to see it was the wrong way round. The refresh

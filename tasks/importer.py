@@ -1,10 +1,9 @@
 import bpy
-import json
 import random
 import re
 from pathlib import Path
 from . import recurlayercollection, battle_import, temp_import
-from ..directories import withTrailingSep
+from ..directories import readJsonCached, withTrailingSep
 from .task_writer import unitTaskAppend, unitTaskRun, engineTaskAppend, engineTaskRun
 from .unit_groups import tagGroup
 script_folder = Path(__file__).parent.parent
@@ -67,8 +66,7 @@ def unitChecker(model_folder, unit_list, upgrade, defer=False):
     # Paths field holds it with a trailing separator only when it was
     # browsed to rather than typed
     model_folder = withTrailingSep(model_folder)
-    with open(script_folder/('text/attachment_dictionary.json'), 'r') as attachment_input:
-        attachment_dictionary = json.load(attachment_input)
+    attachment_dictionary = readJsonCached(script_folder/('text/attachment_dictionary.json'))
     files_to_check = []
     engines_to_check = []
     for unit_info in unit_list:
@@ -107,10 +105,8 @@ def unconvertedModels(model_folder, unit_list, upgrade):
     if battle_import.enabled():
         return []
     model_folder = withTrailingSep(model_folder)
-    with open(script_folder/('text/model_dictionary.json'), 'r') as bmdb_input:
-        bmdb_dictionary = json.load(bmdb_input)
-    with open(script_folder/('text/attachment_dictionary.json'), 'r') as attachment_input:
-        attachment_dictionary = json.load(attachment_input)
+    bmdb_dictionary = readJsonCached(script_folder/('text/model_dictionary.json'))
+    attachment_dictionary = readJsonCached(script_folder/('text/attachment_dictionary.json'))
     missing = []
     for unit_info in unit_list:
         unit_attachment = unit_info['Attachment']
@@ -157,8 +153,7 @@ def fileChecker(model_folder, model_list, defer=False):
     if battle_import.enabled():
         return []
     model_folder = withTrailingSep(model_folder)
-    with open(script_folder/('text/model_dictionary.json'), 'r') as bmdb_input:
-        bmdb_dictionary = json.load(bmdb_input)
+    bmdb_dictionary = readJsonCached(script_folder/('text/model_dictionary.json'))
     missing = []
     for model_id in model_list:
         model_mesh = bmdb_dictionary[model_id]['Mesh']
@@ -201,8 +196,7 @@ def missingModelPaths(model_folder, model_ids, engine_ids):
     deduplicated its ids still ends up asking for the same file twice. England
     alone is 123 ids over 114 files."""
     model_folder = withTrailingSep(model_folder)
-    with open(script_folder/('text/model_dictionary.json'), 'r') as bmdb_input:
-        bmdb_dictionary = json.load(bmdb_input)
+    bmdb_dictionary = readJsonCached(script_folder/('text/model_dictionary.json'))
     names = [bmdb_dictionary[model_id]['Mesh'] for model_id in model_ids]
     names += [engine_id+'.glb' for engine_id in engine_ids]
     return [Path(str(model_folder)+name) for name in dict.fromkeys(names)]
@@ -311,10 +305,8 @@ def _unitImporter(model_folder, unit_info, faction_id, coordinates, upgrade, app
     # Paths field holds it with a trailing separator only when it was
     # browsed to rather than typed
     model_folder = withTrailingSep(model_folder)
-    with open(script_folder/('text/model_dictionary.json'), 'r') as bmdb_input:
-        bmdb_dictionary = json.load(bmdb_input)
-    with open(script_folder/('text/attachment_dictionary.json'), 'r') as attachment_input:
-        attachment_dictionary = json.load(attachment_input)
+    bmdb_dictionary = readJsonCached(script_folder/('text/model_dictionary.json'))
+    attachment_dictionary = readJsonCached(script_folder/('text/attachment_dictionary.json'))
     unit_name = unit_info["ID"]
     unit_attachment = unit_info['Attachment']
     try:
@@ -464,7 +456,6 @@ def engineImporter(model_folder, unit_name, faction_id, engine_model):
     if not Path(str(model_folder)+engine_model).exists():
         print("Model '%s' not found in folder %s." % (engine_model, str(model_folder)))
         return(0, 0, 0)
-    # checkCollections(faction_id)
     bpy.ops.import_scene.gltf(filepath=(model_folder+engine_model), disable_bone_shape=True)
     obj_armature = bpy.context.active_object
     obj_armature.name = unit_name
@@ -497,7 +488,6 @@ def modelImporter(model_folder, unit_name, faction_id, model_info, model_id):
     if not Path(str(model_folder)+model_mesh).exists():
         print("Model '%s' for %s not found in folder %s." % (model_mesh, model_id, str(model_folder)))
         return(0, 0, 0)
-    # checkCollections(faction_id)
     # Import models
     bpy.ops.outliner.orphans_purge(do_local_ids=True, do_linked_ids=True, do_recursive=True)
     bpy.ops.import_scene.gltf(filepath=(model_folder+model_mesh), disable_bone_shape=True)
@@ -535,16 +525,6 @@ def modelImporter(model_folder, unit_name, faction_id, model_info, model_id):
     bpy.ops.outliner.orphans_purge(do_local_ids=True, do_linked_ids=True, do_recursive=True)
     return(2, width, z_offset)
 
-
-def checkCollections(faction_id):
-    # Check if faction has a collection. Create if not
-    with open(script_folder/('text/available_factions.json'), 'r') as import_factions_input:
-        factions = json.load(import_factions_input)
-    for faction in factions:
-        if factions[faction] == faction_id:
-            faction_name = faction
-            break
-    recurlayercollection.findCollection(faction_name)
 
 def checkExistingMaterials(current_material, material_name):
     #Test whenever a material is already in use, if not, proceed to material setup. If it already exists, replace the current material with the exisiting one

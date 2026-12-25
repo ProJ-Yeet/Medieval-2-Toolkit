@@ -88,15 +88,3 @@ def writeTgaDds(tga_path):
     except OSError as error:
         return dds, "Wrote %s but could not empty the .tga: %s" % (os.path.basename(dds), error)
     return dds, None
-
-
-def viewablePath(tga_path):
-    """What to open to look at a .tga this module may have emptied: the
-    .tga.dds when the .tga is the placeholder, else the .tga itself."""
-    dds = gameTexturePath(tga_path)
-    try:
-        if os.path.getsize(tga_path) == 0 and os.path.isfile(dds):
-            return dds
-    except OSError:
-        pass
-    return tga_path

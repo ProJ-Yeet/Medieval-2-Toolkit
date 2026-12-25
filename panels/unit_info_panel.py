@@ -7,7 +7,7 @@ from bpy.props import (BoolProperty, CollectionProperty, EnumProperty, FloatProp
                        IntProperty, PointerProperty, StringProperty)
 from pathlib import Path
 
-from ..directories import readJsonCached, saveFolderPaths, saveSettings
+from ..directories import loadMenuSettings, readJsonCached, saveFolderPaths, saveSettings
 from ..tasks import card_renderer
 from ..tasks.control_rig import CONTROL_RIG_TYPES, controlRigOf
 from ..tasks.card_renderer import (CAMERA_LENS, CAMERA_ORTHO_SCALE, CAMERA_PROJECTIONS, CAMERA_TAG,
@@ -25,12 +25,13 @@ from ..tasks.card_renderer import (CAMERA_LENS, CAMERA_ORTHO_SCALE, CAMERA_PROJE
                                    renderCard, renderedPaths, selectionCamera,
                                    setCardFolders, setupCardScene, shuffleImportedVariations,
                                    unitCardIndex)
+from ..tasks.iwte_run import redrawView3D
 from ..tasks.importer import hideVariations, postImport, unitChecker, unitImporter, unitFolder
 from ..tasks.task_writer import engineTaskWriter, unitTaskWriter
 from ..tasks.unit_groups import groupParts, groupRoot
 from ..tasks.unit_exporter import open_folder
 from .edu_panel import drawImportListFilters, sortFactions, unlistedArmatures
-from .unit_export_panel import SEVERITY_ORDER, showResultsPopup
+from .unit_export_panel import reportResults
 
 script_folder = Path(__file__).parent.parent
 
@@ -293,12 +294,7 @@ def cardCameraAfterLoad(_file_path):
 
 
 class MED_2_TOOLKIT_Card_Data(bpy.types.PropertyGroup):
-    # same idiom as the import and settlements panels: the persisted toggles come
-    # from menu_settings.json, read with .get() because ensureDataFiles only
-    # writes that file when it is MISSING, so every existing install has one
-    # without the newer keys
-    with open(script_folder/('text/menu_settings.json'), 'r') as settings_input:
-            bool_settings = json.load(settings_input)
+    bool_settings = loadMenuSettings()
     card_type: EnumProperty(name = "Card type", description = "Which image the renderer writes, and where", items = CARD_TYPE_ITEMS, update = cardSizeChanged)
     custom_size: BoolProperty(name = "Custom size", description = "Use a hand-picked card resolution instead of the card type's standard size", default = False, update = cardSizeChanged)
     card_width: IntProperty(name = "Width", description = "Card width in pixels. The card cameras' rectangle follows it as you edit", default = 48, min = 1, soft_max = 512, update = cardSizeChanged)
@@ -516,20 +512,6 @@ def cardProgress(job):
     if not job['entries']:
         return 1.0
     return job['index'] / len(job['entries'])
-
-
-def redrawView3D(context):
-    for window in context.window_manager.windows:
-        for area in window.screen.areas:
-            if area.type == 'VIEW_3D':
-                area.tag_redraw()
-
-
-def reportResults(operator, context, title, results):
-    results = sorted(results, key=lambda result: SEVERITY_ORDER.get(result[0], 2))
-    for level, message in results:
-        operator.report({level}, message)
-    showResultsPopup(context, title, results)
 
 
 class MED_2_TOOLKIT_OT_Setup_Card_Scene(bpy.types.Operator):

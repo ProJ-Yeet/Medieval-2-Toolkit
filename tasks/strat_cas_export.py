@@ -2,7 +2,6 @@
 from array import array
 import json
 
-import bpy
 from mathutils import Vector
 
 from ..m2formats import cas

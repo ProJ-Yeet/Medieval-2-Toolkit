@@ -126,15 +126,57 @@ DEFAULT_DATA_FILES = {
     "attachment_dictionary.json": [],
 }
 
+DATA_FOLDER = script_folder/'text'
+SETTINGS_FILES = ('directories.json', 'menu_settings.json')
+
+
+def writeJson(file_name, content):
+    """Write one of the text/*.json files through a temp file, so a crash or a
+    full disk part way through leaves the previous file rather than half of
+    the new one."""
+    path = DATA_FOLDER/file_name
+    temp = path.with_name(path.name + '.tmp')
+    # Only the settings are for people to read. Indenting the dictionaries, as
+    # json does it in Python rather than C, was half of a large mod's read time
+    indent = 2 if file_name in SETTINGS_FILES else None
+    with open(temp, 'w') as json_output:
+        json_output.write(json.dumps(content, indent=indent))
+    os.replace(temp, path)
+
+
 def ensureDataFiles():
-    text_folder = script_folder/'text'
-    text_folder.mkdir(exist_ok=True)
+    """Create the data files that are missing, and reset a settings file that is
+    not readable. The panels read those while their classes are being defined,
+    so a damaged one used to stop the whole addon from enabling. It is kept as
+    <name>.corrupt. A damaged dictionary only reads as empty (readJsonCached)
+    until the next Read Mod Data, and is too big to check on every start."""
+    DATA_FOLDER.mkdir(exist_ok=True)
     for file_name, default_content in DEFAULT_DATA_FILES.items():
-        file_path = text_folder/file_name
-        if file_path.exists():
-            continue
-        with open(file_path, 'w') as default_output:
-            json.dump(default_content, default_output, indent=2)
+        path = DATA_FOLDER/file_name
+        if path.exists():
+            if file_name not in SETTINGS_FILES:
+                continue
+            try:
+                with open(path, 'r') as json_input:
+                    if isinstance(json.load(json_input), dict):
+                        continue
+            except ValueError:
+                pass
+            os.replace(path, path.with_name(path.name + '.corrupt'))
+            print("Medieval 2 Toolkit: %s was damaged and has been reset; the old file is %s.corrupt"
+                  % (file_name, file_name))
+        writeJson(file_name, default_content)
+
+
+def loadDirectories():
+    """directories.json over the defaults, so a file written by an older
+    toolkit still has every key."""
+    return {**DEFAULT_DIRECTORIES, **readJsonCached(DATA_FOLDER/'directories.json')}
+
+
+def loadMenuSettings():
+    """menu_settings.json over the defaults - see loadDirectories."""
+    return {**DEFAULT_MENU_SETTINGS, **readJsonCached(DATA_FOLDER/'menu_settings.json')}
 
 def saveFolderPaths():
     mod_list = bpy.context.scene.med2_toolkit_reader.list_holder
@@ -153,11 +195,7 @@ def saveFolderPaths():
         mod_data = bpy.context.scene.med2_toolkit_reader.directory_mod_data
     # start from the existing file so extra keys (last-used defaults stored
     # with storeValue) survive the rewrite
-    try:
-        with open(script_folder/('text/directories.json'), 'r') as directories_input:
-            directories = json.load(directories_input)
-    except (OSError, ValueError):
-        directories = {}
+    directories = dict(readJsonCached(DATA_FOLDER/'directories.json'))
     directories.update({
         "directory_med2": bpy.context.scene.med2_toolkit_reader.directory_med2,
         "directory_iwte": bpy.context.scene.med2_toolkit_reader.directory_iwte,
@@ -172,8 +210,7 @@ def saveFolderPaths():
     })
     reader = bpy.context.scene.med2_toolkit_reader
     directories.update({key: getattr(reader, key) for key in DEFAULT_BACKENDS})
-    with open(script_folder/('text/directories.json'), 'w') as directories_output:
-        json.dump(directories, directories_output, indent=2)
+    writeJson('directories.json', directories)
     return{"FINISHED"}
 
 
@@ -205,11 +242,7 @@ def readJsonCached(path):
 
 def loadStoredValue(key, default=""):
     """Read one extra value (e.g. a last-used default) from directories.json."""
-    try:
-        with open(script_folder/('text/directories.json'), 'r') as directories_input:
-            return json.load(directories_input).get(key, default)
-    except (OSError, ValueError):
-        return default
+    return readJsonCached(DATA_FOLDER/'directories.json').get(key, default)
 
 
 def loadBackend(key):
@@ -221,14 +254,7 @@ def loadBackend(key):
 
 def storeValue(key, value):
     """Persist one extra value into directories.json."""
-    try:
-        with open(script_folder/('text/directories.json'), 'r') as directories_input:
-            directories = json.load(directories_input)
-    except (OSError, ValueError):
-        directories = {}
-    directories[key] = value
-    with open(script_folder/('text/directories.json'), 'w') as directories_output:
-        json.dump(directories, directories_output, indent=2)
+    writeJson('directories.json', {**readJsonCached(DATA_FOLDER/'directories.json'), key: value})
 
 
 def saveSettings():
@@ -245,6 +271,5 @@ def saveSettings():
         "hide_complexes" : bpy.context.scene.med2_toolkit_settlements.hide_complexes,
         "auto_card_camera" : bpy.context.scene.med2_toolkit_cards.auto_card_camera
     }
-    with open(script_folder/('text/menu_settings.json'), 'w') as settings_output:
-        json.dump(settings, settings_output, indent=2)
+    writeJson('menu_settings.json', settings)
     return{"FINISHED"}

@@ -11,24 +11,41 @@ on:
         default: '1.0.0'
 
 permissions:
-  contents: write
+  contents: read
 
 jobs:
+  Test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.13'
+      # the suites that need neither Blender nor a game install
+      - run: python .github/tests/core/test_core.py
+      - run: python .github/tests/v2c/test_writer.py
+      - run: python .github/tests/v2i/check_new.py
+
   Build:
     runs-on: ubuntu-latest
-    steps:        
+    steps:
       - name: Build addon
-        uses: blenderkit/blender-addon-build@main
+        # pinned: main of someone else's repository can change under us
+        uses: blenderkit/blender-addon-build@0cae2fb8b3860f19e3cd6786ebf24c9ec7d57f13
         with:
           name: Medieval-2-Toolkit
           exclude-files: ".git;.github;.gitignore"
 
   Release:
+    # a pull request only tests and builds
+    if: github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
-    needs: Build
+    needs: [Test, Build]
+    permissions:
+      contents: write
     steps:
       - name: Release addon
-        uses: wk-313/blender-addon-release@main
+        uses: wk-313/blender-addon-release@7c57dde27eb555cfa80888ed25c99110d6e11439
         with:
           artifact_name: Medieval-2-Toolkit
           release_name: Medieval2Toolkit

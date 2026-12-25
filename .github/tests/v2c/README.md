@@ -12,7 +12,7 @@ python tests/v2c/roundtrip_corpus.py --module-root Medieval-2-Toolkit-main --pac
 For independent acceptance in IWTE, set `MED2_FORMAT_SOURCE` to the addon `m2formats` directory and `MED2_IWTE_EXE` to IWTE, then run Blender with:
 
 ```powershell
-& D:/Blender-5.1.2/blender.exe --background --factory-startup --python-exit-code 1 --python tests/v2c/verify_iwte_writer.py
+blender --background --factory-startup --python-exit-code 1 --python tests/v2c/verify_iwte_writer.py
 ```
 
 Fresh-file verification uses generated geometry, no game assets. Diagnostics are retained when extraction fails. This validates external format acceptance; loading a new campaign model in game belongs to the later export phase.

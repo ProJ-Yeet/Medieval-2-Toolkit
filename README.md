@@ -12,6 +12,7 @@ The addon lives in the 3D viewport sidebar (`N` → **Medieval 2 Toolkit**) and 
 * [Features](#features)
 * [Usage](#usage)
 * [Installation](#installation)
+* [Development](#development)
 * [Credits](#credits)
 
 ## Features
@@ -38,9 +39,9 @@ Read any mod's data folder and pull its content into Blender.
 
 ### Built-in battle import
 
-Select **Built-in** under **Battle Import** in Paths to use **Import Unit**, **Import Full Unit**, **Import faction**, or the BMDB model importer without IWTE. Reads unpacked meshes and textures from the mod, then vanilla data, and resolves the entry's primary/secondary body and weapon rest skeletons. Parts, optional flags, UVs and skinning retain the IWTE naming/coordinate conventions.
+Select **Built-in** under **Battle Import** in Paths to use **Import Unit**, **Import Full Unit**, **Import faction**, or the BMDB model importer without IWTE. Reads meshes and textures from the mod's own files and packs, then the base game's loose data and `packs/*.pack`, and resolves the entry's primary/secondary body and weapon rest skeletons. Parts, optional flags, UVs and skinning retain the IWTE naming/coordinate conventions.
 
-Native imports rebuild the mesh each time and keep content-addressed DDS files in Unit Output/.med2-native/textures, avoiding stale IWTE files and cross-mod texture collisions. Keep that folder with your blend or pack the images. Missing assets or unsupported skeletons are reported. Supported mounts and normal siege-engine models can import with their riders/crew, including through faction batches. Single-sheet models keep their original UV scale. A failed composite unit is rolled back, and a faction batch continues with its other entries. Battle skinning uses the game skeleton slots, including the four humanoid weapon slots. Parts crossing texture-sheet edges retain IWTE material selection and naming. Ambiguous animation sets, engine culture/variant alternatives, unsupported engine texture layouts and out-of-range skin influences are reported with IWTE guidance. Existing backend preferences are preserved.
+Native imports rebuild the mesh each time and write its DDS files to `Unit Output/<unit>/textures`, one folder per unit, so units with same-named textures do not overwrite each other. Keep that folder with your blend or pack the images. Missing assets or unsupported skeletons are reported. Supported mounts and normal siege-engine models can import with their riders/crew, including through faction batches. Single-sheet models keep their original UV scale. A failed composite unit is rolled back, and a faction batch continues with its other entries. Battle skinning uses the game skeleton slots, including the four humanoid weapon slots. Parts crossing texture-sheet edges retain IWTE material selection and naming. Ambiguous animation sets, engine culture/variant alternatives, unsupported engine texture layouts and out-of-range skin influences are reported with IWTE guidance. Existing backend preferences are preserved.
 
 ### Unit Export
 
@@ -143,7 +144,7 @@ A 231-pose asset library ships with the addon and registers itself on first enab
 - Applying over an animated rig asks first and lists the keyframes it will delete
 - **Create Pose Asset** saves the selected bones into the library; **Textures to Assets** builds one asset-marked material per texture, paired with its normal map
 
-> Poses you create land in the addon's own `assets\Saved` folder. Copy it somewhere safe before updating — reinstalling replaces the addon directory.
+> Poses you create land in the addon's own `assets\Saved` folder. The built-in updater keeps it; installing a `.zip` by hand replaces the addon directory, so copy the folder somewhere safe first.
 
 ![QOL workmode](./images/QOL.png)
 
@@ -171,13 +172,21 @@ Or install it manually from `Edit → Preferences → Add-ons → ⌄ → Instal
 |---|---|---|
 | ![Edit menu → Preferences](./images/Install%201.png) | ![Add-ons → Install from Disk](./images/Install%202.png) | ![Enable Medieval 2 Toolkit](./images/Install%203.png) |
 
-> When **updating** an existing install, restart Blender afterwards.
+### Updating
+
+Press the refresh icon in the **Medieval 2 Toolkit** panel header to check GitHub. When there is a newer release the icon becomes an **Update** button, which installs it and keeps your paths, settings and saved poses. The previous version is kept in `med2-update-backups`, next to Blender's `addons` folder. Restart Blender afterwards. Blender's **Preferences → System → Online Access** has to be on.
+
+Installing a newer `.zip` by hand also works, but resets the paths and settings. Restart Blender after that too.
 
 ### 3. Optional IWTE compatibility backend
 
-The toolkit uses **IWTE** for settlement `.world` conversion and as an optional battle `.mesh` / strat `.cas` backend. Built-in battle import requires unpacked mesh and texture files; assets available only inside vanilla `.pack` archives must be extracted first or imported through IWTE. Download the latest version from [makanyane/IWTE](https://github.com/makanyane/IWTE) and point the toolkit's `IWTE` path at its folder in the Paths panel.
+The toolkit uses **IWTE** for settlement `.world` conversion and as an optional battle `.mesh` / strat `.cas` backend. Built-in battle import reads the game's `.pack` archives itself, so nothing has to be unpacked first; IWTE only reads loose files. Download the latest version from [makanyane/IWTE](https://github.com/makanyane/IWTE) and point the toolkit's `IWTE` path at its folder in the Paths panel.
 
 **On Linux and macOS**, IWTE and the bundled `texconv` are Windows programs, so the toolkit runs them through **Wine** — the same way Medieval 2 itself is run there. Install Wine and make sure `wine` is on your `PATH`; a native `texconv` on `PATH` is used in preference to the bundled one. The rest of the addon is native.
+
+## Development
+
+[docs/DEVELOPMENT.md](docs/DEVELOPMENT.md) covers the code layout, the data files, the tests and how a release is put together.
 
 ## Credits
 

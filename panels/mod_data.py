@@ -1,40 +1,42 @@
 import os
 import bpy
 from bpy.props import StringProperty
-import json
 from pathlib import Path
 from .bmdb_panel import sortModels
 from .settlements_panel import sortSettlements
 from ..tasks import edu_reader, bmdb_reader, settlements_reader
 from ..directories import (modFolderName, pathParts, readJsonCached, saveFolderPaths, saveSettings,
-                           BACKEND_ITEMS, loadBackend, storeValue)
+                           BACKEND_ITEMS, loadBackend, loadDirectories, storeValue)
 
 script_folder = Path(__file__).parent.parent
 
 def readMod(self, context):
+    """Read the selected mod into the text/ dictionaries. Reports what went
+    wrong and returns whether all of it was read."""
     if context.scene.med2_toolkit_reader.mods_filtered != "custom":
         mod_directory = context.scene.med2_toolkit_reader.mods_filtered
     else:
         mod_directory = context.scene.med2_toolkit_reader.directory_mod_data
+    problems = []
     settlements_result = settlements_reader.findPKGs()
     if settlements_result != 'Finished':
-        self.report({'ERROR'}, settlements_result)
+        self.report({'WARNING'}, settlements_result)
     eop_directory = context.scene.med2_toolkit_reader.directory_eop
     edu_result = edu_reader.eduReader(bpy.path.abspath(mod_directory),
                                       bpy.path.abspath(eop_directory) if eop_directory else '')
     if edu_result != 'Finished':
-        self.report({'ERROR'}, edu_result)
+        problems.append(edu_result)
     bmdb_result = bmdb_reader.bmdbReader(bpy.path.abspath(mod_directory))
     if bmdb_result != 'Finished':
-        self.report({'ERROR'}, bmdb_result)
+        problems.append(bmdb_result)
     sortModels(self, context)
     sortSettlements(self, context)
+    for problem in problems:
+        self.report({'ERROR'}, problem)
+    return not problems
 
 def modString():
-    with open(script_folder/('text/directories.json'), 'r') as directories_list:
-        file_paths = json.load(directories_list)
-    mod_list = file_paths["directory_mod_list"]
-    return mod_list
+    return loadDirectories()["directory_mod_list"]
 
 def modFolders(master_directory):
     """Every <mod>/data folder inside a mods folder.
@@ -78,11 +80,7 @@ def refreshMods(self, context):
     # go through text_io.dataPath into packs/data_*.pack
     if os.path.isdir(os.path.join(game, "packs")):
         mods.insert(0, os.path.join(game, "data"))
-    with open(script_folder/('text/directories.json'), 'r') as directories_list:
-        file_paths = json.load(directories_list)
-    file_paths["directory_mod_list"] = ','.join(mods)
-    with open(script_folder/('text/directories.json'), 'w') as directories_output:
-        json.dump(file_paths, directories_output, indent=2)
+    storeValue("directory_mod_list", ','.join(mods))
 
 def modLabel(data_folder):
     """The Mod dropdown's name for a data folder: the mod folder, or Base game
@@ -142,22 +140,7 @@ class MED2_TOOLKIT_OT_Properties(bpy.types.PropertyGroup):
         name="Settlement Import", items=BACKEND_ITEMS,
         default=loadBackend('backend_settlement_import'),
         update=backendChanged('backend_settlement_import'))
-    with open(script_folder/('text/directories.json'), 'r') as directories_list:
-        try:
-            file_paths = json.load(directories_list)
-        except EOFError:
-            file_paths = {
-                "directory_med2": "C:\\Program Files (x86)\\Steam\\steamapps\\common\\Medieval II Total War",
-                "directory_iwte": "C:\\Program Files (x86)\\Steam\\steamapps\\common\\Medieval II Total War\\mods",
-                "directory_mod_list": "C:\\Program Files (x86)\\Steam\\steamapps\\common\\Medieval II Total War\\mods",
-                "directory_mod_data": "C:\\Program Files (x86)\\Steam\\steamapps\\common\\Medieval II Total War\\mods",
-                "directory_models": "C:\\Program Files (x86)\\Steam\\steamapps\\common\\Medieval II Total War\\mods",
-                "directory_settlements": "C:\\Program Files (x86)\\Steam\\steamapps\\common\\Medieval II Total War\\mods",
-                "directory_unit_export": "C:\\Program Files (x86)\\Steam\\steamapps\\common\\Medieval II Total War\\mods",
-                "directory_iwte_task_template": ""
-                }
-            with open(script_folder/('text/directories.json'), 'w') as directories_output:
-                json.dump(file_paths, directories_output, indent=2)
+    file_paths = loadDirectories()
     list_holder: StringProperty(name = "Mod list", description = "String list of mod folders", default = file_paths["directory_mod_list"])
     directory_med2: StringProperty(name = "Medieval 2 path", description = "Directory to vanilla Medieval 2", default = file_paths["directory_med2"], subtype = "DIR_PATH")
     directory_iwte: StringProperty(name = "IWTE path", description = "IWTE.exe location", default = file_paths["directory_iwte"], subtype = "DIR_PATH")
@@ -166,11 +149,10 @@ class MED2_TOOLKIT_OT_Properties(bpy.types.PropertyGroup):
     directory_models: StringProperty(name = "Unit output path", description = "Directory to save extracted unit models", default = file_paths["directory_models"], subtype = "DIR_PATH")
     directory_settlements: StringProperty(name = "Settlement output path", description = "Directory to save extracted settlement models", default = file_paths["directory_settlements"], subtype = "DIR_PATH")
     directory_unit_export: StringProperty(name = "Unit export output path", description = "Directory to save exported unit GLB/textures", default = file_paths["directory_unit_export"], subtype = "DIR_PATH")
-    # .get: directories.json files written by an older toolkit have no card path
-    directory_unit_cards: StringProperty(name = "Unit card output path", description = "Directory the rendered unit cards are written under, normally the mod's data\\ui folder", default = file_paths.get("directory_unit_cards", file_paths["directory_unit_export"]), subtype = "DIR_PATH")
+    # an older toolkit's directories.json has no card path, and starts on its export path
+    directory_unit_cards: StringProperty(name = "Unit card output path", description = "Directory the rendered unit cards are written under, normally the mod's data\\ui folder", default = readJsonCached(script_folder/'text'/'directories.json').get("directory_unit_cards", file_paths["directory_unit_export"]), subtype = "DIR_PATH")
     directory_iwte_task_template: StringProperty(name = "IWTE task template", description = "IWTE task template file used for GLB to .mesh conversion", default = file_paths["directory_iwte_task_template"], subtype = "FILE_PATH")
-    # .get: directories.json files written by an older toolkit have no EOP path
-    directory_eop: StringProperty(name = "EOP unit folder", description = "Folder of M2TWEOP unit files to read alongside export_descr_unit.txt, searched recursively. Leave blank to use the mod's own eopData\\unitTypes folder", default = file_paths.get("directory_eop", ""), subtype = "DIR_PATH")
+    directory_eop: StringProperty(name = "EOP unit folder", description = "Folder of M2TWEOP unit files to read alongside export_descr_unit.txt, searched recursively. Leave blank to use the mod's own eopData\\unitTypes folder", default = file_paths["directory_eop"], subtype = "DIR_PATH")
 
 
 class MED2_TOOLKIT_OT_Refresh_Mods(bpy.types.Operator):
@@ -194,7 +176,8 @@ class MED2_TOOLKIT_OT_Reader(bpy.types.Operator):
     def execute(self, context):
         saveFolderPaths()
         saveSettings()
-        readMod(self, context)
+        if not readMod(self, context):
+            return{"FINISHED"}
         # EOP units are counted back out of the dictionary that was just
         # written, so the report says whether the EOP folder was actually found
         eop_units = sum(1 for unit in readJsonCached(script_folder/'text'/'unit_dictionary.json').values()
@@ -295,3 +278,4 @@ def register():
 def unregister():
     for item in classes:
         bpy.utils.unregister_class(item)
+    del bpy.types.Scene.med2_toolkit_reader

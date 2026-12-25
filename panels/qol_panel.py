@@ -8,7 +8,7 @@ from ..tasks.mesh_mirror import M2_SIDE_NAME, applyMirror, cutMirror, flipMirror
 from ..tasks.flagbearer import makeFlagbearer
 from ..tasks.paint_symmetry import PAINT_NAMES, paintRig, togglePaintSymmetry
 from ..tasks.export_checks import (
-    OPT_SUFFIX, DEFAULT_UV_NAME, cleanUVLayers, splitNumberSuffix, hasOptSuffix, addOptSuffix,
+    DEFAULT_UV_NAME, cleanUVLayers, splitNumberSuffix, hasOptSuffix, addOptSuffix,
     removeOptSuffix, splitOptSuffix,
 )
 
@@ -444,13 +444,10 @@ class MED_2_TOOLKIT_OT_Clean_UV_Layers(bpy.types.Operator):
     def execute(self, context):
         # late import: unit_export_panel is a sibling panel module, and only the
         # results popup is wanted from it
-        from .unit_export_panel import SEVERITY_ORDER, showResultsPopup
+        from .unit_export_panel import reportResults
         meshes = [obj for obj in context.selected_objects if obj.type == 'MESH']
         results = cleanUVLayers(meshes)
-        results = sorted(results, key=lambda r: SEVERITY_ORDER.get(r[0], 2))
-        for level, message in results:
-            self.report({level}, message)
-        showResultsPopup(context, "Clean UV Maps: %d mesh(es)" % len(meshes), results)
+        reportResults(self, context, "Clean UV Maps: %d mesh(es)" % len(meshes), results)
         return {'FINISHED'}
 
 

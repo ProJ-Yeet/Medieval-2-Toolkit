@@ -6,7 +6,7 @@ shared Unit Transfer source, checks geometry, round-trips animation data, and
 imports a generated GLB into Blender. Settings tests use a temporary addon copy.
 
 ```powershell
-$blender = 'D:\Blender-5.1.2\blender.exe'
+$blender = 'blender'  # or the full path to blender.exe
 $donor = 'D:\College\Coding 2\Unit Transfer\main\unittransfer'
 $mods = 'C:\Program Files (x86)\Steam\steamapps\common\Medieval II Total War\mods'
 & $blender --background --factory-startup --python-exit-code 1 --python .github/tests/v2a/run_blender.py -- --addon . --donor $donor --mod-data "$mods/Divide_and_Conquer_EUR/data" --mod-data "$mods/Third_Age_Reforged/data" --report v2a-results.json

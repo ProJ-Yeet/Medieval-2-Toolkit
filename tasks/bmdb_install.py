@@ -320,10 +320,17 @@ def _identical(src, dst):
 def _writeModeldb(path, text):
     """Write the rebuilt modeldb through a temp file, so a failure part way
     through cannot leave the mod with a half written battle_models.modeldb.
-    Returns an error string, or '' on success."""
+    Returns an error string, or '' on success.
+
+    The parser reads every line ending as \\n, so the ones the file has now are
+    put back: DaC's modeldb is CRLF, and writing it with \\n changed all of its
+    352,547 lines instead of the one entry."""
     temp = path + ".tmp"
     try:
-        with open(temp, "w", encoding=modeldb.ENCODING, newline="") as modeldb_output:
+        with open(path, "rb") as modeldb_input:
+            original = modeldb_input.read()
+        newline = "\r\n" if original.count(b"\r\n") * 2 > original.count(b"\n") else ""
+        with open(temp, "w", encoding=modeldb.ENCODING, newline=newline) as modeldb_output:
             modeldb_output.write(text)
         os.replace(temp, path)
     except OSError as error:
